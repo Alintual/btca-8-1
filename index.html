@@ -2,7 +2,7 @@
 <html lang="ru">
   <head>
     <meta charset="UTF-8" />
-    <meta name="btca-cache-version" content="btca-web-8.1.324" />
+    <meta name="btca-cache-version" content="btca-web-8.1.325" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#1a4854" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -613,12 +613,33 @@ code {
   color: #dcecef;
 }
 
-.platform-button:hover,
-.platform-button:focus,
+/* После выбора варианта — серо-белая рамка (#dcecef, при pending/disabled с opacity:0.58 выглядит серой), не сиреневая — как в 10.1. */
+.platform-menu .platform-button.platform-button--selected,
+.platform-menu .platform-button.platform-button--selected:focus-visible,
+.platform-menu .platform-button.platform-button--selected:active:not(:disabled) {
+  border-color: #dcecef;
+  background: rgba(12, 36, 45, 0.58);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .platform-menu .platform-button.platform-button--selected:hover {
+    border-color: #dcecef;
+    background: rgba(12, 36, 45, 0.58);
+  }
+}
+
+/* :hover только на desktop — иначе iOS/PWA первый тап «липнет» зелёным контуром без click (как в 10.1). */
 .platform-button:focus-visible,
 .platform-button:active:not(:disabled) {
   border-color: #0ab10a;
   background: rgba(255, 255, 255, 0.12);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .platform-button:hover {
+    border-color: #0ab10a;
+    background: rgba(255, 255, 255, 0.12);
+  }
 }
 
 .platform-button:active:not(:disabled) {
@@ -629,13 +650,6 @@ code {
 .platform-button--pending {
   opacity: 0.58;
   cursor: not-allowed;
-}
-
-.platform-menu .platform-button.platform-button--selected,
-.platform-menu .platform-button.platform-button--selected:focus-visible,
-.platform-menu .platform-button.platform-button--selected:active:not(:disabled) {
-  border-color: #dcecef;
-  background: rgba(12, 36, 45, 0.58);
 }
 
 .btca-installed-mode .platform-menu+.ios-panel {
@@ -3874,8 +3888,8 @@ body.btca-apple-comfort.btca-landscape-mode #root {
   "use strict";
 
   var BTCA_BASE = "/btca-8-1/";
-  var INSTALL_CACHE = "btca-web-8.1.324:static-install";
-  var MEDIA_CACHE = "btca-web-8.1.324:static-media";
+  var INSTALL_CACHE = "btca-web-8.1.325:static-install";
+  var MEDIA_CACHE = "btca-web-8.1.325:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level1\/exercises\/[^/]+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca-web:static-media-state";
   var APP_READY_KEY = "btca-web:app-ready";
@@ -3920,8 +3934,8 @@ body.btca-apple-comfort.btca-landscape-mode #root {
     "\n" +
     "Copyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "8.1.210";
-  var LEVEL2_MODULE_VERSION = "8.1.210";
+  var LEVEL1_MODULE_VERSION = "8.1.211";
+  var LEVEL2_MODULE_VERSION = "8.1.211";
 
   var CORE_REL_PATHS = [
     "",
@@ -6197,10 +6211,13 @@ body.btca-apple-comfort.btca-landscape-mode #root {
   function setButtonState(isRunning, label) {
     var button = getEls().button;
     if (!button) return;
+    // Не сбрасывать --selected: иначе контур снова сиреневый, а не серый/белый как у Android/Windows (как в 10.1).
     button.disabled = isRunning;
-    button.className = isRunning
-      ? "platform-button platform-button--ios platform-button--pending"
-      : "platform-button platform-button--ios";
+    button.classList.add("platform-button", "platform-button--ios");
+    button.classList.toggle("platform-button--pending", !!isRunning);
+    if (!button.classList.contains("platform-button--selected")) {
+      button.classList.add("platform-button--selected");
+    }
 
     var small = button.querySelector("small");
     if (small) small.textContent = label;
@@ -6395,6 +6412,7 @@ body.btca-apple-comfort.btca-landscape-mode #root {
   }
 
   function prepareOffline() {
+    markPlatformButtonSelected(getEls().button);
     if (!isAppleMobile() && !isDebugAppleMode()) {
       renderInfo("iOS/iPadOS", "Вы открыли страницу не на устройстве Apple. Для iOS/iPadOS откройте эту ссылку в Safari на iPhone или iPad.");
       return;

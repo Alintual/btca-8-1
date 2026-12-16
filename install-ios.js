@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-8-1/";
-  var INSTALL_CACHE = "btca-web-8.1.324:static-install";
-  var MEDIA_CACHE = "btca-web-8.1.324:static-media";
+  var INSTALL_CACHE = "btca-web-8.1.325:static-install";
+  var MEDIA_CACHE = "btca-web-8.1.325:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level1\/exercises\/[^/]+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca-web:static-media-state";
   var APP_READY_KEY = "btca-web:app-ready";
@@ -48,8 +48,8 @@
     "\n" +
     "Copyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "8.1.210";
-  var LEVEL2_MODULE_VERSION = "8.1.210";
+  var LEVEL1_MODULE_VERSION = "8.1.211";
+  var LEVEL2_MODULE_VERSION = "8.1.211";
 
   var CORE_REL_PATHS = [
     "",
@@ -2325,10 +2325,13 @@
   function setButtonState(isRunning, label) {
     var button = getEls().button;
     if (!button) return;
+    // Не сбрасывать --selected: иначе контур снова сиреневый, а не серый/белый как у Android/Windows (как в 10.1).
     button.disabled = isRunning;
-    button.className = isRunning
-      ? "platform-button platform-button--ios platform-button--pending"
-      : "platform-button platform-button--ios";
+    button.classList.add("platform-button", "platform-button--ios");
+    button.classList.toggle("platform-button--pending", !!isRunning);
+    if (!button.classList.contains("platform-button--selected")) {
+      button.classList.add("platform-button--selected");
+    }
 
     var small = button.querySelector("small");
     if (small) small.textContent = label;
@@ -2523,6 +2526,7 @@
   }
 
   function prepareOffline() {
+    markPlatformButtonSelected(getEls().button);
     if (!isAppleMobile() && !isDebugAppleMode()) {
       renderInfo("iOS/iPadOS", "Вы открыли страницу не на устройстве Apple. Для iOS/iPadOS откройте эту ссылку в Safari на iPhone или iPad.");
       return;
