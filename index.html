@@ -2,7 +2,7 @@
 <html lang="ru">
   <head>
     <meta charset="UTF-8" />
-    <meta name="btca-cache-version" content="btca-web-8.1.323" />
+    <meta name="btca-cache-version" content="btca-web-8.1.324" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#1a4854" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -629,6 +629,13 @@ code {
 .platform-button--pending {
   opacity: 0.58;
   cursor: not-allowed;
+}
+
+.platform-menu .platform-button.platform-button--selected,
+.platform-menu .platform-button.platform-button--selected:focus-visible,
+.platform-menu .platform-button.platform-button--selected:active:not(:disabled) {
+  border-color: #dcecef;
+  background: rgba(12, 36, 45, 0.58);
 }
 
 .btca-installed-mode .platform-menu+.ios-panel {
@@ -3817,14 +3824,14 @@ body.btca-apple-comfort.btca-landscape-mode #root {
               </span>
               <small>Загрузить все данные для offline</small>
             </button>
-            <a class="platform-button platform-button--android" href="https://github.com/Alintual/btca-8-1/releases/download/v8.1-2026-12-16/BTCA-Android-8.1.apk" target="_blank" rel="noopener noreferrer">
+            <a class="platform-button platform-button--android" href="#" data-btca-platform="android" data-btca-href="https://github.com/Alintual/btca-8-1/releases/download/v8.1-2026-12-16/BTCA-Android-8.1.apk" aria-disabled="true">
               <span class="platform-button__label">
                 <span class="platform-button__name">Android</span>
                 <span class="platform-button__os-version">7+</span>
               </span>
               <small>Скачать дистрибутив APK</small>
             </a>
-            <a class="platform-button platform-button--windows" href="https://github.com/Alintual/btca-8-1/releases/download/v8.1-2026-12-16/BTCA-Windows-8.1-Setup.exe" target="_blank" rel="noopener noreferrer">
+            <a class="platform-button platform-button--windows" href="#" data-btca-platform="windows" data-btca-href="https://github.com/Alintual/btca-8-1/releases/download/v8.1-2026-12-16/BTCA-Windows-8.1-Setup.exe" aria-disabled="true">
               <span class="platform-button__label">
                 <span class="platform-button__name">Windows</span>
                 <span class="platform-button__os-version">10+</span>
@@ -3867,8 +3874,8 @@ body.btca-apple-comfort.btca-landscape-mode #root {
   "use strict";
 
   var BTCA_BASE = "/btca-8-1/";
-  var INSTALL_CACHE = "btca-web-8.1.323:static-install";
-  var MEDIA_CACHE = "btca-web-8.1.323:static-media";
+  var INSTALL_CACHE = "btca-web-8.1.324:static-install";
+  var MEDIA_CACHE = "btca-web-8.1.324:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level1\/exercises\/[^/]+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca-web:static-media-state";
   var APP_READY_KEY = "btca-web:app-ready";
@@ -3913,8 +3920,8 @@ body.btca-apple-comfort.btca-landscape-mode #root {
     "\n" +
     "Copyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "8.1.209";
-  var LEVEL2_MODULE_VERSION = "8.1.209";
+  var LEVEL1_MODULE_VERSION = "8.1.210";
+  var LEVEL2_MODULE_VERSION = "8.1.210";
 
   var CORE_REL_PATHS = [
     "",
@@ -5106,6 +5113,313 @@ body.btca-apple-comfort.btca-landscape-mode #root {
     );
   }
 
+  var PLATFORM_DOWNLOAD_DEFAULTS = {
+    android: "https://github.com/Alintual/btca-8-1/releases/download/v8.1-2026-12-16/BTCA-Android-8.1.apk",
+    windows: "https://github.com/Alintual/btca-8-1/releases/download/v8.1-2026-12-16/BTCA-Windows-8.1-Setup.exe",
+  };
+
+  function isAndroidDevice() {
+    return /Android/i.test(navigator.userAgent || "");
+  }
+
+  function isDebugAndroidMode() {
+    try {
+      return new URLSearchParams(window.location.search).get("debugAndroid") === "1";
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function isWindowsDevice() {
+    var ua = navigator.userAgent || "";
+    var platform = navigator.platform || "";
+    return /Windows/i.test(ua) || /^Win/i.test(platform);
+  }
+
+  function isDebugWindowsMode() {
+    try {
+      return new URLSearchParams(window.location.search).get("debugWindows") === "1";
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function replaceWithPlatformButton(el) {
+    if (!el || el.tagName === "BUTTON") return el;
+    var button = document.createElement("button");
+    button.type = "button";
+    button.id = el.id;
+    button.className = el.className;
+    button.innerHTML = el.innerHTML;
+    var href = el.getAttribute("data-btca-href") || el.getAttribute("href") || "";
+    var platform = el.getAttribute("data-btca-platform") || "";
+    if (href && href !== "#") button.setAttribute("data-btca-href", href);
+    if (platform) button.setAttribute("data-btca-platform", platform);
+    if (el.parentNode) el.parentNode.replaceChild(button, el);
+    return button;
+  }
+
+  function markPlatformButtonSelected(btn) {
+    var menu = document.querySelector(".platform-menu");
+    if (!menu || !btn) return;
+    menu.querySelectorAll(".platform-button").forEach(function (el) {
+      if (el.classList.contains("btca-work-menu__item")) return;
+      el.classList.toggle("platform-button--selected", el === btn);
+    });
+  }
+
+  function androidInstallGuidanceHtml() {
+    return (
+      '<p class="hint">Запустите скачанный файл в «Загрузки» на устройстве и установите приложение BTCA-Android 8.1.</p>' +
+      '<p class="prepare-status prepare-status--warning">ВНИМАНИЕ. Если на устройстве уже установлена предыдущая версия 8.1 приложения, то перед установкой удалите её. Иначе возможны сбой запуска и конфликт данных.</p>'
+    );
+  }
+
+  function windowsInstallGuidanceHtml() {
+    return (
+      '<p class="hint">Запустите скачанный файл BTCA-Windows-8.1-Setup.exe и установите приложение по шагам мастера (папка, ярлык).</p>' +
+      '<p class="prepare-status prepare-status--warning">ВНИМАНИЕ. Если на ПК уже установлена предыдущая версия 8.1, перед установкой новой закройте старое приложение.</p>'
+    );
+  }
+
+  function renderAndroidDownloadProgress(percent, message, done) {
+    var pct = Math.max(0, Math.min(100, Math.round(percent)));
+    setPanel(
+      '<div class="ios-panel__header"><span>Android</span><span>' + pct + "%</span></div>" +
+      '<div class="progress" aria-label="Прогресс загрузки APK"><div class="progress__bar" style="width:' + pct + '%"></div></div>' +
+      '<p class="prepare-status prepare-status--running">' + escapeHtml(message) + "</p>" +
+      (done ? androidInstallGuidanceHtml() : "")
+    );
+  }
+
+  function renderWindowsDownloadProgress(percent, message, done) {
+    var pct = Math.max(0, Math.min(100, Math.round(percent)));
+    setPanel(
+      '<div class="ios-panel__header"><span>Windows</span><span>' + pct + "%</span></div>" +
+      '<div class="progress" aria-label="Прогресс загрузки EXE"><div class="progress__bar" style="width:' + pct + '%"></div></div>' +
+      '<p class="prepare-status prepare-status--running">' + escapeHtml(message) + "</p>" +
+      (done ? windowsInstallGuidanceHtml() : "")
+    );
+  }
+
+  function filenameFromContentDisposition(header, fallback) {
+    var raw = String(header || "");
+    var star = raw.match(/filename\*\s*=\s*UTF-8''([^;]+)/i);
+    if (star && star[1]) {
+      try {
+        return decodeURIComponent(star[1].trim().replace(/^["']|["']$/g, ""));
+      } catch (e) { }
+    }
+    var plain = raw.match(/filename\s*=\s*("([^"]+)"|([^;]+))/i);
+    if (plain) {
+      return String(plain[2] || plain[3] || "").trim().replace(/^["']|["']$/g, "");
+    }
+    return fallback || "BTCA-Android-8.1.apk";
+  }
+
+  function saveBlobToDevice(blob, filename) {
+    var objectUrl = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = objectUrl;
+    a.download = filename || "BTCA-Android-8.1.apk";
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    window.setTimeout(function () {
+      try {
+        URL.revokeObjectURL(objectUrl);
+      } catch (e) { }
+      try {
+        a.remove();
+      } catch (e2) { }
+    }, 2500);
+  }
+
+  function triggerBrowserFileDownload(url, filename) {
+    var a = document.createElement("a");
+    a.href = url;
+    if (filename) a.download = filename;
+    a.rel = "noopener";
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    window.setTimeout(function () {
+      try {
+        a.remove();
+      } catch (e) { }
+    }, 1500);
+  }
+
+  function downloadBinaryWithRealProgress(url, fallbackName, label, onProgress) {
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", url, true);
+      xhr.responseType = "blob";
+      xhr.withCredentials = false;
+      xhr.onprogress = function (ev) {
+        if (!onProgress) return;
+        if (ev.lengthComputable && ev.total > 0) {
+          onProgress(Math.round((ev.loaded / ev.total) * 100), ev.loaded, ev.total);
+        } else if (ev.loaded > 0) {
+          onProgress(Math.min(90, Math.round(ev.loaded / (1024 * 1024))), ev.loaded, 0);
+        }
+      };
+      xhr.onload = function () {
+        var type = String(xhr.getResponseHeader("Content-Type") || "").toLowerCase();
+        if (xhr.status < 200 || xhr.status >= 300) {
+          reject(new Error("Ошибка скачивания " + label + " (" + xhr.status + ")."));
+          return;
+        }
+        if (type.indexOf("text/html") >= 0) {
+          reject(new Error("Ссылка на " + label + " недоступна. Обновите страницу и повторите."));
+          return;
+        }
+        var name = filenameFromContentDisposition(
+          xhr.getResponseHeader("Content-Disposition"),
+          fallbackName
+        );
+        resolve({ blob: xhr.response, filename: name });
+      };
+      xhr.onerror = function () {
+        reject(new Error("cors_or_network"));
+      };
+      xhr.onabort = function () {
+        reject(new Error("Скачивание " + label + " прервано."));
+      };
+      xhr.send();
+    });
+  }
+
+  function animateFallbackProgress(renderProgress, onDone) {
+    var pct = 8;
+    renderProgress(pct, "Идёт подготовка к загрузке...", false);
+    var timer = window.setInterval(function () {
+      pct = Math.min(92, pct + 7);
+      renderProgress(pct, "Идёт подготовка к загрузке...", false);
+      if (pct >= 92) {
+        window.clearInterval(timer);
+        window.setTimeout(function () {
+          renderProgress(100, "Дистрибутив готов для загрузки на устройство.", true);
+          if (typeof onDone === "function") onDone();
+        }, 400);
+      }
+    }, 180);
+  }
+
+  function startPlatformBinaryDownload(opts) {
+    var btn = opts.btn;
+    var href = opts.href;
+    var fallbackName = opts.fallbackName;
+    var label = opts.label;
+    var defaultSmall = opts.defaultSmall;
+    var renderProgress = opts.renderProgress;
+    var small = btn.querySelector("small");
+    btn.disabled = true;
+    btn.classList.add("platform-button--pending");
+    if (small) small.textContent = "Подготовка скачивания...";
+    renderProgress(0, "Идёт подготовка к загрузке...", false);
+
+    downloadBinaryWithRealProgress(href, fallbackName, label, function (pct) {
+      renderProgress(pct, "Идёт подготовка к загрузке...", false);
+      if (small) small.textContent = "Скачивание....";
+    })
+      .then(function (result) {
+        saveBlobToDevice(result.blob, result.filename || fallbackName);
+        renderProgress(100, "Дистрибутив готов для загрузки на устройство.", true);
+        if (small) small.textContent = "Скачано";
+        btn.disabled = false;
+        btn.classList.remove("platform-button--pending");
+      })
+      .catch(function (error) {
+        var msg = error && error.message ? String(error.message) : "";
+        if (msg === "cors_or_network" || /Failed|Network|cors/i.test(msg)) {
+          if (small) small.textContent = "Скачивание....";
+          triggerBrowserFileDownload(href, fallbackName);
+          animateFallbackProgress(renderProgress, function () {
+            if (small) small.textContent = "Скачано";
+            btn.disabled = false;
+            btn.classList.remove("platform-button--pending");
+          });
+          return;
+        }
+        btn.disabled = false;
+        btn.classList.remove("platform-button--pending");
+        if (small) small.textContent = defaultSmall;
+        renderInfo(label, msg || ("Не удалось скачать " + label + ". Повторите попытку."));
+      });
+  }
+
+  function wirePlatformDownloads() {
+    if (document.body.classList.contains("btca-installed-mode")) return;
+    var menu = document.querySelector(".platform-menu");
+    if (!menu || menu.classList.contains("btca-work-menu")) return;
+
+    var androidEl = menu.querySelector(".platform-button--android");
+    var windowsEl = menu.querySelector(".platform-button--windows");
+
+    function bindPlatform(el, platform) {
+      if (!el || el.getAttribute("data-btca-wired") === "1") return;
+      var href =
+        el.getAttribute("data-btca-href") ||
+        (el.getAttribute("href") && el.getAttribute("href") !== "#" ? el.getAttribute("href") : "") ||
+        PLATFORM_DOWNLOAD_DEFAULTS[platform] ||
+        "";
+      if (!href) return;
+      var btn = replaceWithPlatformButton(el);
+      if (!btn) return;
+      btn.setAttribute("data-btca-href", href);
+      btn.setAttribute("data-btca-platform", platform);
+      btn.setAttribute("data-btca-wired", "1");
+      var defaultSmall =
+        platform === "android" ? "Скачать дистрибутив APK" : "Скачать дистрибутив EXE";
+      var small = btn.querySelector("small");
+      if (small && !String(small.textContent || "").trim()) small.textContent = defaultSmall;
+
+      btn.addEventListener("click", function (event) {
+        if (event) event.preventDefault();
+        markPlatformButtonSelected(btn);
+        if (platform === "android") {
+          if (!isAndroidDevice() && !isDebugAndroidMode()) {
+            renderInfo(
+              "Android",
+              "Вы открыли страницу не на устройстве Android. Для скачивания APK откройте эту ссылку в браузере на телефоне или планшете Android."
+            );
+            return;
+          }
+          startPlatformBinaryDownload({
+            btn: btn,
+            href: href,
+            fallbackName: "BTCA-Android-8.1.apk",
+            label: "Android",
+            defaultSmall: defaultSmall,
+            renderProgress: renderAndroidDownloadProgress,
+          });
+          return;
+        }
+        if (platform === "windows") {
+          if (!isWindowsDevice() && !isDebugWindowsMode()) {
+            renderInfo(
+              "Windows",
+              "Вы открыли страницу не на Windows. Для скачивания EXE откройте эту ссылку в браузере на ПК с Windows."
+            );
+            return;
+          }
+          startPlatformBinaryDownload({
+            btn: btn,
+            href: href,
+            fallbackName: "BTCA-Windows-8.1-Setup.exe",
+            label: "Windows",
+            defaultSmall: defaultSmall,
+            renderProgress: renderWindowsDownloadProgress,
+          });
+        }
+      });
+    }
+
+    bindPlatform(androidEl, "android");
+    bindPlatform(windowsEl, "windows");
+  }
+
   function renderReady() {
     markAppPrepared();
     if (isStandalone()) {
@@ -6287,6 +6601,7 @@ body.btca-apple-comfort.btca-landscape-mode #root {
         if (els.button) {
           els.button.addEventListener("click", prepareOffline);
         }
+        wirePlatformDownloads();
         if (isStandalone()) {
           document.addEventListener("visibilitychange", function () {
             if (document.visibilityState !== "visible") return;
@@ -6317,6 +6632,7 @@ body.btca-apple-comfort.btca-landscape-mode #root {
         if (els.button) {
           els.button.addEventListener("click", prepareOffline);
         }
+        wirePlatformDownloads();
         if (isStandalone()) {
           recordInstallSession();
           return repairStandaloneShell().then(function () {

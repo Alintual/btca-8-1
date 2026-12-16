@@ -142,10 +142,45 @@
       <p>Для Android и Windows будет скачан дистрибутив. Для iPhone и iPad приложение подготовит данные на устройстве, чтобы дальше работать без сети.</p>
       <nav class="buttons">
         <a class="button" href="/"><strong>iOS</strong><small>Полная версия на главной странице</small></a>
-        <a class="button" href="https://github.com/Alintual/btca-8-1/releases/download/v8.1-2026-12-16/BTCA-Android-8.1.apk" target="_blank" rel="noopener noreferrer"><strong>Android</strong><small>Скачать дистрибутив APK</small></a>
-        <a class="button" href="https://github.com/Alintual/btca-8-1/releases/download/v8.1-2026-12-16/BTCA-Windows-8.1-Setup.exe" target="_blank" rel="noopener noreferrer"><strong>Windows</strong><small>Скачать дистрибутив EXE</small></a>
+        <a class="button" href="#" data-btca-platform="android" data-btca-href="https://github.com/Alintual/btca-8-1/releases/download/v8.1-2026-12-16/BTCA-Android-8.1.apk"><strong>Android</strong><small>Скачать дистрибутив APK</small></a>
+        <a class="button" href="#" data-btca-platform="windows" data-btca-href="https://github.com/Alintual/btca-8-1/releases/download/v8.1-2026-12-16/BTCA-Windows-8.1-Setup.exe"><strong>Windows</strong><small>Скачать дистрибутив EXE</small></a>
       </nav>
       <p class="note">Lite-страница 8.1.20: без внешних файлов, PWA и ZIP. Нужна только для проверки загрузки на iPad.</p>
+      <p id="lite-download-hint" class="note" hidden></p>
     </main>
+    <script>
+      (function () {
+        function isAndroid() { return /Android/i.test(navigator.userAgent || ""); }
+        function isWindows() {
+          var ua = navigator.userAgent || "";
+          var platform = navigator.platform || "";
+          return /Windows/i.test(ua) || /^Win/i.test(platform);
+        }
+        var hint = document.getElementById("lite-download-hint");
+        document.querySelectorAll("[data-btca-platform]").forEach(function (el) {
+          el.addEventListener("click", function (ev) {
+            ev.preventDefault();
+            var platform = el.getAttribute("data-btca-platform");
+            var href = el.getAttribute("data-btca-href") || "";
+            if (platform === "android" && !isAndroid()) {
+              if (hint) {
+                hint.hidden = false;
+                hint.textContent = "Вы открыли страницу не на устройстве Android. Для скачивания APK откройте эту ссылку в браузере на телефоне или планшете Android.";
+              }
+              return;
+            }
+            if (platform === "windows" && !isWindows()) {
+              if (hint) {
+                hint.hidden = false;
+                hint.textContent = "Вы открыли страницу не на Windows. Для скачивания EXE откройте эту ссылку в браузере на ПК с Windows.";
+              }
+              return;
+            }
+            if (hint) hint.hidden = true;
+            if (href) window.location.href = href;
+          });
+        });
+      })();
+    </script>
   </body>
 </html>
