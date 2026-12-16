@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  function expandBazaRows(rawRows, exerciseFilter, exerciseRulesFn, b5FromValueFn) {
+  function expandBazaRows(rawRows, exerciseFilter, exerciseRulesFn, b5FromValueFn, taskOnly) {
     function exerciseRulesForKey(exerciseKey) {
       return exerciseRulesFn(b5FromValueFn(exerciseKey));
     }
@@ -13,6 +13,12 @@
         if (rules.requiredByTask[i] != null) out.push(i + 1);
       }
       return out;
+    }
+
+    function parseTaskOnly(taskOnlyArg) {
+      if (taskOnlyArg == null || taskOnlyArg === "" || taskOnlyArg === "all") return null;
+      var n = Number(taskOnlyArg);
+      return Number.isInteger(n) && n >= 1 && n <= 12 ? n : null;
     }
 
     function pushClusterRows(out, dateIso, exerciseKey, byTask, allowedTasks, rules) {
@@ -34,6 +40,8 @@
         first = false;
       });
     }
+
+    var only = exerciseFilter === "all" ? null : parseTaskOnly(taskOnly);
 
     if (exerciseFilter === "all") {
       var byDateExercise = new Map();
@@ -60,12 +68,15 @@
     }
 
     var rules = exerciseRulesForKey(exerciseFilter);
-    var allowed = allowedTaskNumbers(exerciseFilter);
+    var allowedAll = allowedTaskNumbers(exerciseFilter);
+    var allowed =
+      only != null ? (allowedAll.indexOf(only) >= 0 ? [only] : []) : allowedAll;
     var byDate = new Map();
     rawRows.forEach(function (r) {
       var d = String(r.date || "");
       var t = Number(r.task || 0);
       if (!d || !Number.isFinite(t)) return;
+      if (only != null && t !== only) return;
       if (!byDate.has(d)) byDate.set(d, new Map());
       byDate.get(d).set(t, r);
     });

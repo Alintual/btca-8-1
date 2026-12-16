@@ -2,7 +2,7 @@
   "use strict";
 
   var DB = window.BTCA_LEVEL1_DB;
-  var VERSION = "8.1.206";
+  var VERSION = "8.1.207";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_BAZA = "branding/baza.png";
   var TRAILING_SLOT_W = 112;
@@ -137,12 +137,19 @@
     if (!taskActiveFormL1(b5, task)) return null;
     var n = numericB5(b5);
     if (task === 1) {
-      if (n === 9 || n === 10 || b5 === "Тест1") return 30;
+      if (n === 9 || n === 10) return 6;
+      if (b5 === "Тест1") return 30;
       if (n === 14) return 16;
       return 15;
     }
     if (task >= 2 && task <= 6) return n === 14 ? 16 : 15;
     return null;
+  }
+
+  function formaReqHeaderSuffixL1(b5) {
+    var n = numericB5(b5);
+    if (n === 9 || n === 10) return " (5 серий)";
+    return "";
   }
 
   function exerciseRulesL1(b5) {
@@ -737,10 +744,12 @@
       '">Записать</span></button>';
   }
 
-  function formaTableHeadHtml() {
+  function formaTableHeadHtml(b5) {
+    var suffix = formaReqHeaderSuffixL1(b5);
     return '<div class="btca-l1-table-head"><div class="btca-l1-table-row">' +
       '<div class="btca-l1-table-cell btca-l1-col--task"><span class="btca-l1-th">Задача</span></div>' +
-      '<div class="btca-l1-table-cell btca-l1-col--req"><span class="btca-l1-th">Требуемое<br>число ударов</span></div>' +
+      '<div class="btca-l1-table-cell btca-l1-col--req"><span class="btca-l1-th">Требуемое<br>число ударов' +
+      escapeHtml(suffix) + "</span></div>" +
       '<div class="btca-l1-table-cell btca-l1-col--ok"><span class="btca-l1-th">Число успешных<br>ударов</span></div>' +
       '<div class="btca-l1-table-cell btca-l1-col--pct"><span class="btca-l1-th">%</span></div>' +
       "</div></div>";
@@ -860,19 +869,22 @@
     var queryEx = fullDb
       ? "all"
       : (baza.exercise === "all" || baza.exercise === "__foreign_data__" ? "all" : baza.exercise);
-    var task = fullDb ? "all" : (baza.task === "all" ? "all" : baza.task);
+    var taskForTable =
+      fullDb || baza.exercise === "all" || baza.exercise === "__foreign_data__" || queryEx === "all"
+        ? "all"
+        : (baza.task === "all" ? "all" : baza.task);
     var query = fullDb
       ? { from: "", to: "", exercise: "all", task: "all" }
       : {
         from: baza.periodFrom,
         to: baza.periodTo,
         exercise: queryEx,
-        task: task,
+        task: taskForTable,
       };
     return DB.bazaQuery(query).then(function (result) {
       var rows = queryEx === "all"
         ? expandBazaRowsAllL1(result.rows || [])
-        : expandBazaRowsL1(result.rows || [], queryEx).map(function (row) {
+        : expandBazaRowsL1(result.rows || [], queryEx, taskForTable).map(function (row) {
           if (row.exercise) row.exercise = labelForExerciseValue(row.exerciseKey || row.exercise);
           return row;
         });
@@ -949,15 +961,23 @@
     return out;
   }
 
-  function expandBazaRowsL1(rawRows, exerciseFilter) {
+  function expandBazaRowsL1(rawRows, exerciseFilter, taskOnly) {
     if (exerciseFilter === "all") return [];
     var rules = exerciseRulesL1(b5FromSelectValue(exerciseFilter));
-    var allowed = taskNumbersForExercise(exerciseFilter);
+    var allowedAll = taskNumbersForExercise(exerciseFilter);
+    var only = null;
+    if (taskOnly != null && taskOnly !== "" && taskOnly !== "all") {
+      var tn = Number(taskOnly);
+      if (Number.isInteger(tn) && tn >= 1 && tn <= 12) only = tn;
+    }
+    var allowed =
+      only != null ? (allowedAll.indexOf(only) >= 0 ? [only] : []) : allowedAll;
     var byDate = {};
     rawRows.forEach(function (r) {
       var d = String(r.date || "");
       var t = Number(r.task || 0);
       if (!d || !Number.isFinite(t)) return;
+      if (only != null && t !== only) return;
       if (!byDate[d]) byDate[d] = {};
       byDate[d][t] = r;
     });
@@ -1487,7 +1507,7 @@
       '<div class="btca-l1-banner">' + escapeHtml(FORMA_BANNER) + "</div></div>" +
       '<div class="btca-l1-tab-body btca-l1-forma-body">' +
       '<div class="btca-l1-table-area"><div class="btca-l1-table-wrap">' +
-      formaTableHeadHtml() +
+      formaTableHeadHtml(b5) +
       '<div class="btca-l1-table-scroll" data-btca-forma-table-scroll><div class="btca-l1-table-body">' +
       forma.rows.map(function (row, idx) {
         var rowClass = !row.active || row.required === null ? "btca-l1-table__row--unused" : (idx % 2 ? "btca-l1-table__row--odd" : "btca-l1-table__row--even");

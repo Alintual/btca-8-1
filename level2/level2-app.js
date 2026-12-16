@@ -3,7 +3,7 @@
 
   var DB = window.BTCA_LEVEL2_DB;
   var BAZA = window.BTCA_LEVEL2_BAZA;
-  var VERSION = "8.1.206";
+  var VERSION = "8.1.207";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_BAZA = "branding/baza.png";
   var TRAILING_SLOT_W = 112;
@@ -209,34 +209,42 @@
     if (n === 6 || n === 7) return 15;
     if (task <= 2) {
       if (n === 26) return 15;
-      if (n === 28) return 25;
-      if (n === 32) return 40;
-      if (b5 === "Тест8") return 80;
+      if (n === 28) return 5;
+      if (n === 32) return 8;
+      if (b5 === "Тест8") return 8;
       if (tests1to7(b5)) return 30;
       return 15;
     }
     if (task >= 3 && task <= 9) {
       if (n === 26) return 15;
-      if (n === 32) return 40;
-      if (b5 === "Тест8") return 80;
+      if (n === 32) return 8;
+      if (b5 === "Тест8") return 8;
       if (tests1to7(b5)) return 30;
       return 15;
     }
     if (task === 10) {
       if (n === 26) return 10;
-      if (n === 32) return 40;
-      if (b5 === "Тест8") return 80;
+      if (n === 32) return 8;
+      if (b5 === "Тест8") return 8;
       if (tests1to7(b5)) return 30;
       return 15;
     }
     if (task === 11 || task === 12) {
       if (n === 26) return 15;
-      if (n === 32) return 40;
-      if (b5 === "Тест8") return 80;
+      if (n === 32) return 8;
+      if (b5 === "Тест8") return 8;
       if (tests1to7(b5)) return 30;
       return 15;
     }
     return null;
+  }
+
+  function formaReqHeaderSuffixL2(b5) {
+    var n = numericB5(b5);
+    if (n === 28) return " (5 серий)";
+    if (n === 32) return " (5 разбоев)";
+    if (b5 === "Тест8") return " (10 разбоев)";
+    return "";
   }
 
   function exerciseRulesL1(b5) {
@@ -1002,9 +1010,11 @@
 
   function formaTableHeadHtml(b5) {
     var count = activeTaskCountL2(b5);
+    var suffix = formaReqHeaderSuffixL2(b5);
     return '<div class="btca-l1-table-head"><div class="btca-l1-table-row">' +
       '<div class="btca-l1-table-cell btca-l1-col--task"><span class="btca-l1-th">Задача (' + count + ")</span></div>" +
-      '<div class="btca-l1-table-cell btca-l1-col--req"><span class="btca-l1-th">Требуемое<br>число ударов</span></div>' +
+      '<div class="btca-l1-table-cell btca-l1-col--req"><span class="btca-l1-th">Требуемое<br>число ударов' +
+      escapeHtml(suffix) + "</span></div>" +
       '<div class="btca-l1-table-cell btca-l1-col--ok"><span class="btca-l1-th">Число успешных<br>ударов</span></div>' +
       '<div class="btca-l1-table-cell btca-l1-col--pct"><span class="btca-l1-th">%</span></div>' +
       "</div></div>";
@@ -1096,14 +1106,20 @@
   function loadBazaTableDisplayItems(baza, fullDb) {
     var showAllMode = fullDb || !!baza.showAll;
     var queryEx = showAllMode ? "all" : bazaExerciseForQuery(baza.exercise);
-    var task = showAllMode ? "all" : (baza.task === "all" ? "all" : baza.task);
+    var taskForTable =
+      showAllMode ||
+      baza.exercise === "all" ||
+      baza.exercise === "__foreign_data__" ||
+      queryEx === "all"
+        ? "all"
+        : (baza.task === "all" ? "all" : baza.task);
     var query = showAllMode
       ? { from: "", to: "", exercise: "all", task: "all" }
       : {
         from: baza.periodFrom,
         to: baza.periodTo,
         exercise: queryEx,
-        task: task,
+        task: taskForTable,
       };
     var items = [];
     var chain = Promise.resolve();
@@ -1113,7 +1129,13 @@
       chain = chain.then(function () {
         return DB.bazaQueryForSource("own", query).then(function (ownRes) {
           var ownRows = BAZA
-            ? BAZA.expandBazaRows(ownRes.rows || [], queryEx, exerciseRulesL1, b5FromSelectValue)
+            ? BAZA.expandBazaRows(
+              ownRes.rows || [],
+              queryEx,
+              exerciseRulesL1,
+              b5FromSelectValue,
+              taskForTable
+            )
             : (ownRes.rows || []);
           ownRows.forEach(function (row, i) {
             items.push({ kind: "row", key: "own-" + i, row: row });
@@ -1131,7 +1153,13 @@
         });
         return DB.bazaQueryForSource("foreign", query).then(function (forRes) {
           var forRows = BAZA
-            ? BAZA.expandBazaRows(forRes.rows || [], queryEx, exerciseRulesL1, b5FromSelectValue)
+            ? BAZA.expandBazaRows(
+              forRes.rows || [],
+              queryEx,
+              exerciseRulesL1,
+              b5FromSelectValue,
+              taskForTable
+            )
             : (forRes.rows || []);
           forRows.forEach(function (row, i) {
             items.push({ kind: "row", key: "for-" + i, row: row });
