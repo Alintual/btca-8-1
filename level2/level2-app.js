@@ -3,7 +3,7 @@
 
   var DB = window.BTCA_LEVEL2_DB;
   var BAZA = window.BTCA_LEVEL2_BAZA;
-  var VERSION = "8.1.212";
+  var VERSION = "8.1.213";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_BAZA = "branding/baza.png";
   var TRAILING_SLOT_W = 112;
@@ -2659,7 +2659,11 @@
       if (SQLITE && typeof SQLITE.validateL2BackupFileName === "function") {
         var nameCheck = SQLITE.validateL2BackupFileName(name);
         if (!nameCheck.ok) {
-          showBazaErrorToast(DLG && DLG.TOAST_MSG_IMPORT_ERROR);
+          showBazaErrorToast(
+            nameCheck.error === "wrong_version"
+              ? DLG && DLG.TOAST_MSG_IMPORT_WRONG_VERSION
+              : DLG && DLG.TOAST_MSG_IMPORT_ERROR
+          );
           return;
         }
       }
@@ -2667,7 +2671,11 @@
       readerBin.onload = function () {
         DB.importBazaBackupSqlite(readerBin.result, file.name).then(function (res) {
           if (!res.ok) {
-            showBazaErrorToast(DLG && DLG.TOAST_MSG_IMPORT_ERROR);
+            showBazaErrorToast(
+              res.error === "wrong_version"
+                ? DLG && DLG.TOAST_MSG_IMPORT_WRONG_VERSION
+                : DLG && DLG.TOAST_MSG_IMPORT_ERROR
+            );
             return;
           }
           state.bazaMenuOpen = false;
@@ -2713,7 +2721,11 @@
       if (SQLITE && typeof SQLITE.validateL2BackupFileName === "function") {
         var nameCheck = SQLITE.validateL2BackupFileName(name);
         if (!nameCheck.ok) {
-          showBazaErrorToast(DLG && DLG.TOAST_MSG_IMPORT_ERROR);
+          showBazaErrorToast(
+            nameCheck.error === "wrong_version"
+              ? DLG && DLG.TOAST_MSG_IMPORT_WRONG_VERSION
+              : DLG && DLG.TOAST_MSG_IMPORT_ERROR
+          );
           return;
         }
       }
@@ -2725,7 +2737,11 @@
               showBazaErrorToast("Файл не является вашей резервной копией");
               return;
             }
-            showBazaErrorToast(DLG && DLG.TOAST_MSG_IMPORT_ERROR);
+            showBazaErrorToast(
+              res.error === "wrong_version"
+                ? DLG && DLG.TOAST_MSG_IMPORT_WRONG_VERSION
+                : DLG && DLG.TOAST_MSG_IMPORT_ERROR
+            );
             return;
           }
           state.bazaMenuOpen = false;

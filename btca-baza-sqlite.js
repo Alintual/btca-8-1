@@ -144,14 +144,21 @@
     return null;
   }
 
-  /** У2: имя должно содержать маркер `281` — `{id}281_ddmmyyyy.sqlite`. */
+  /** Импорт У2/8.1: в имени файла .sqlite обязателен фрагмент `281_` (без метки внутри файла). */
   function validateL2BackupFileName(fileName) {
-    var parsed = parseBazaBackupFileName(fileName);
-    if (!parsed) return { ok: false, error: "bad_format" };
-    if (parsed.level !== 2) return { ok: false, error: "wrong_level" };
-    if (!parsed.userId) return { ok: false, error: "bad_format" };
-    if (!containsLevelMarker(parsed.id, 2)) return { ok: false, error: "wrong_level" };
-    return { ok: true, userId: parsed.userId, systemId: parsed.id };
+    var base = basename(fileName);
+    if (!base || !/\.sqlite$/i.test(base)) return { ok: false, error: "bad_format" };
+    if (base.indexOf("281_") < 0) return { ok: false, error: "wrong_version" };
+    var parsed = parseBazaBackupFileName(base);
+    if (parsed && parsed.level === 2 && parsed.userId) {
+      return { ok: true, userId: parsed.userId, systemId: parsed.id };
+    }
+    var userId = sanitizeBazaFileIdentifier(base.slice(0, base.indexOf("281_")));
+    return {
+      ok: true,
+      userId: userId,
+      systemId: userId ? userId + "28.1" : "",
+    };
   }
 
   function isSqliteFileBytes(bytes) {
@@ -217,6 +224,10 @@
       if (m && m[1]) {
         return m[1] + level + "8.1";
       }
+      if (level === 2 && base.indexOf("281_") >= 0) {
+        var u = sanitizeBazaFileIdentifier(base.slice(0, base.indexOf("281_")));
+        if (u) return u + "28.1";
+      }
     }
     return "";
   }
@@ -265,12 +276,12 @@
     if (!base || !/\.sqlite$/i.test(base)) {
       return Promise.resolve({ ok: false, error: "bad_format" });
     }
-    if (!isSqliteFileBytes(bytes)) {
-      return Promise.resolve({ ok: false, error: "bad_format" });
-    }
     if (levelNum === 2) {
       var nameCheck = validateL2BackupFileName(fileName);
       if (!nameCheck.ok) return Promise.resolve(nameCheck);
+    }
+    if (!isSqliteFileBytes(bytes)) {
+      return Promise.resolve({ ok: false, error: "bad_format" });
     }
 
     return ensureSqlJs()
